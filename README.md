@@ -39,6 +39,20 @@ node proxy.js --prompt
 ZAI_API_KEY="YOUR_ZAI_KEY" node proxy.js
 ```
 
+## Debug logging (off by default)
+
+Enable request logging when needed:
+
+```bash
+node proxy.js --debug --api-key "YOUR_ZAI_KEY"
+```
+
+Or:
+
+```bash
+DEBUG=1 node proxy.js --api-key "YOUR_ZAI_KEY"
+```
+
 ## Cloudflare tunnel
 
 ```bash

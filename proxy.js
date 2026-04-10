@@ -29,7 +29,10 @@ const redactHeaders = (headers = {}) => {
   return sanitized;
 };
 
-const logRequest = (req) => {
+const logRequest = (req, debugEnabled) => {
+  if (!debugEnabled) {
+    return;
+  }
   console.log('--- Incoming request ---');
   console.log(`Path: ${req.method} ${req.path}`);
   console.log(`Headers: ${JSON.stringify(redactHeaders(req.headers))}`);
@@ -42,6 +45,7 @@ const parseArgs = () => {
   const config = {
     apiKey: null,
     prompt: false,
+    debug: false,
   };
 
   for (let i = 0; i < args.length; i += 1) {
@@ -53,6 +57,9 @@ const parseArgs = () => {
     }
     if (arg === '--prompt') {
       config.prompt = true;
+    }
+    if (arg === '--debug') {
+      config.debug = true;
     }
   }
 
@@ -197,7 +204,7 @@ const normalizeMessagesFromResponses = (body) => {
   return [];
 };
 
-const buildApp = (apiKey) => {
+const buildApp = (apiKey, debugEnabled) => {
   const app = express();
   app.use(express.json({ limit: '50mb' }));
 
@@ -206,7 +213,7 @@ const buildApp = (apiKey) => {
 
   const handleChatCompletions = async (req, res) => {
     try {
-      logRequest(req);
+      logRequest(req, debugEnabled);
 
       const body = cleanRequestBody(req.body);
       const transformedMessages = transformToolResults(body.messages || []);
@@ -295,7 +302,7 @@ const buildApp = (apiKey) => {
   });
 
   app.all('*', (req, res) => {
-    logRequest(req);
+    logRequest(req, debugEnabled);
     res.status(404).json({
       error: 'NOT_FOUND',
       message: `Route not handled: ${req.method} ${req.path}`,
@@ -306,6 +313,8 @@ const buildApp = (apiKey) => {
 };
 
 const start = async () => {
+  const args = parseArgs();
+  const debugEnabled = Boolean(args.debug || process.env.DEBUG);
   const apiKey = await resolveApiKey();
   if (!apiKey) {
     console.error('❌ Missing Z.AI API key.');
@@ -316,7 +325,7 @@ const start = async () => {
     process.exit(1);
   }
 
-  const { app, port, baseUrl } = buildApp(apiKey);
+  const { app, port, baseUrl } = buildApp(apiKey, debugEnabled);
 
   const server = app.listen(port, '0.0.0.0', () => {
     console.log(`🚀 GLM Cursor proxy running on http://0.0.0.0:${port}`);
@@ -329,6 +338,7 @@ const start = async () => {
     console.log('   1. Run: cloudflared tunnel --url http://0.0.0.0:' + port);
     console.log('   2. Update Cursor: Override OpenAI Base URL → https://<your-tunnel>/v1');
     console.log('   3. Model Name: GLM 5 or GLM 5.1');
+    console.log(`   4. Debug logging: ${debugEnabled ? 'on' : 'off'}`);
     console.log('\n✅ Ready! Proxy is live.\n');
   });
 
